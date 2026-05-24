@@ -1,0 +1,15 @@
+# Kur E2E Smoke Report
+
+- Generated at (UTC): `2026-04-27T19:30:54.798791+00:00`
+- Base URL: `http://localhost:8501`
+- Summary: `7` passed / `0` failed
+
+## Results
+
+- ✅ **Admin login**: role=ADMIN
+- ✅ **User login**: role=USER
+- ✅ **Admin health: Trino**: {"status": "healthy", "host": "trino", "port": 8080, "catalog": "postgresql", "schema": "public", "user": "analyst", "probe": 1}
+- ✅ **Admin health: MCP**: {"status": "healthy", "url": "http://gravitino-mcp:8000/mcp", "tools": [{"name": "list_of_jobs", "description": "Get a list of jobs in the metalake. If `job_template_name` is provided,\nthe method will only return jobs that created from that specific job template.\nIf no job template name is provided, all jobs will be returned.\n\nParameters:\n    ctx (Context): The context object containing Gravitino context.\n    job_template_name (str): The name of the job template to filter jobs by.\n       
+- ✅ **Datasource overview**: {"status": "healthy", "active_catalog": "postgresql", "active_schema": "public", "available_catalogs": ["jmx", "memory", "postgresql", "system", "tpcds", "tpch"], "available_schemas": ["information_schema", "pg_catalog", "public"], "table_count": 10, "sample_tables": ["categories", "channels", "customers", "inventory_snapshots", "order_items", "orders", "products", "returns", "sellers", "shipments"], "postgres_catalog_detected": true}
+- ✅ **Ask flow**: {"answer": "Mình đã chuẩn bị SQL để lấy kết quả chính xác từ dữ liệu. Bấm Approve để chạy query.", "thread_id": "cc0f95f8-30b3-449f-b716-6f6234829994", "question": "Using public.order_items(product_id, net_amount), show top 5 product_id by total net_amount descending.", "sql": "SELECT product_id, SUM(net_amount) AS total_net_amount FROM postgresql.public.order_items GROUP BY product_id ORDER BY total_net_amount DESC LIMIT 5", "data": null, "columns": null, "intent": "sql_query", "latency_ms": 3489, "error": null, "requires_approval": true, "requires_elevated_approval": false, "policy_warning":
+- ✅ **Execute flow**: {"answer": "Executed SQL:\n```sql\nSELECT product_id, SUM(net_amount) AS total_net_amount FROM postgresql.public.order_items GROUP BY product_id ORDER BY total_net_amount DESC LIMIT 5\n```\n\nĐể hiển thị top 5 sản phẩm có tổng `net_amount` cao nhất trong bảng `order_items`, bạn có thể sử dụng câu lệnh SQL sau:\n\n```sql\nSELECT product_id, SUM(net_amount) AS total_net_amount \nFROM postgresql.public.order_items \nGROUP BY product_id \nORDER BY total_net_amount DESC \nLIMIT 5;\n```\n\nKết quả sẽ trả về 5 sản phẩm có tổng `net_amount` cao nhất, cùng với giá trị tổng `net_amount` tương ứng. Các sản phẩm sẽ được sắp xếp theo thứ tự giảm dần dựa trên tổng `net_amount`.\n\nVí dụ kết quả:\n\n| product_id | total_net_amount |\n|------------|-----------------|\n| 34779      | 9919.95         |\n| 8

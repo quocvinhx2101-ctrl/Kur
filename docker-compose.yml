@@ -1,0 +1,138 @@
+services:
+  # ──── Observability (Arize Phoenix) ────
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports:
+      - "6006:6006"
+      - "4317:4317" # OTLP GRPC
+    environment:
+      - PHOENIX_PORT=6006
+      - PHOENIX_GRPC_PORT=4317
+
+  # ──── Metadata Catalog (Apache Gravitino) ────
+  gravitino:
+    image: apache/gravitino:latest
+    ports:
+      - "8090:8090"
+    volumes:
+      - gravitino_data:/root/gravitino/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8090 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ──── Gravitino Bootstrap (one-shot, idempotent) ────
+  kur-bootstrap:
+    image: python:3.11-slim
+    depends_on:
+      gravitino:
+        condition: service_healthy
+    environment:
+      - GRAVITINO_URL=http://gravitino:8090
+      - GRAVITINO_METAKE=default
+      - GRAVITINO_CATALOG=postgresql
+      - GRAVITINO_PG_HOST=postgres
+      - GRAVITINO_PG_PORT=5432
+      - GRAVITINO_PG_DB=kurd_retail
+      - GRAVITINO_PG_USER=kurd
+      - GRAVITINO_PG_PASSWORD=kurd_pass
+    volumes:
+      - ./scripts:/scripts:ro
+    command: >-
+      sh -c "pip install requests -q && python /scripts/bootstrap_gravitino.py"
+    restart: "no"
+
+  # ──── Gravitino MCP Server (Official) ────
+  gravitino-mcp:
+    image: apache/gravitino-mcp-server:latest
+    ports:
+      - "8001:8000" # Map ra 8001 để tránh đụng cổng 8000 của kur-api
+    depends_on:
+      - gravitino
+    command: >
+      --metalake default
+      --transport http
+      --mcp-url http://0.0.0.0:8000/mcp
+      --gravitino-uri http://gravitino:8090
+
+  # ──── Kur API (FastAPI + RBAC + Trino-first Orchestration) ────
+  kur-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - STATE_DB_PATH=/app/data/kur_state.db
+      - TRINO_HOST=${TRINO_HOST:-trino}
+      - TRINO_PORT=${TRINO_PORT:-8080}
+      - TRINO_CATALOG=${TRINO_CATALOG:-memory}
+      - TRINO_SCHEMA=${TRINO_SCHEMA:-default}
+      - TRINO_USER=${TRINO_USER:-analyst}
+      - TRINO_HTTP_SCHEME=${TRINO_HTTP_SCHEME:-http}
+      - GRAVITINO_URL=${GRAVITINO_URL:-http://gravitino:8090}
+      - GRAVITINO_MCP_URL=${GRAVITINO_MCP_URL:-http://gravitino-mcp:8000/mcp}
+      - PHOENIX_COLLECTOR_ENDPOINT=${PHOENIX_COLLECTOR_ENDPOINT:-http://phoenix:6006/v1/traces}
+    depends_on:
+      - trino
+      - gravitino
+      - gravitino-mcp
+      - phoenix
+      - kur-bootstrap
+    volumes:
+      - kur_data:/app/data
+    extra_hosts:
+      - "ollama:host-gateway"
+
+  # ──── Trino (single-node query engine) ────
+  trino:
+    image: trinodb/trino:latest
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./trino/config.properties:/etc/trino/config.properties:ro
+      - ./trino/catalog/memory.properties:/etc/trino/catalog/memory.properties:ro
+      - ./trino/catalog/postgresql.properties:/etc/trino/catalog/postgresql.properties:ro
+    depends_on:
+      - postgres
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/v1/info >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ──── PostgreSQL Retail Dataset ────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=kurd_retail
+      - POSTGRES_USER=kurd
+      - POSTGRES_PASSWORD=kurd_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kurd -d kurd_retail"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  # ──── Kur Web UI (Vanilla JS routed SPA) ────
+  kur-ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    ports:
+      - "8501:80"
+    depends_on:
+      - kur-api
+
+volumes:
+  kur_data:
+  postgres_data:
+  gravitino_data:

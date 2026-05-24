@@ -1,0 +1,30 @@
+# ──── Core ────
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+langgraph>=0.2.0
+langgraph-checkpoint-sqlite>=3.0.0
+langchain>=0.3.0
+langchain-community>=0.3.0
+langchain-openai>=0.2.0
+langchain-anthropic>=0.3.0
+langchain-google-genai>=2.0.0
+langchain-groq>=0.2.0
+python-dotenv>=1.0.0
+mcp>=1.0.0
+
+# ──── Query Engine ────
+trino>=0.330.0
+
+# ──── SQL Validation ────
+sqlglot>=25.0.0
+
+# ──── API ────
+requests>=2.31.0
+pydantic>=2.0.0
+PyYAML>=6.0.0
+
+# ──── Observability ────
+arize-phoenix>=4.0.0
+openinference-instrumentation-langchain>=0.1.22
+opentelemetry-sdk>=1.20.0
+opentelemetry-exporter-otlp>=1.20.0
